@@ -16,6 +16,7 @@ export function ScenarioSelector({ scenarios, onSelect, onCustom }: ScenarioSele
         {scenarios.map((s) => (
           <button
             key={s.id}
+            data-testid={`scenario-${s.id}`}
             onClick={() => onSelect(s.id)}
             className="p-4 border border-border rounded-xl text-left hover:bg-slate-50 hover:border-slate-300 transition group"
           >
@@ -39,6 +40,7 @@ export function ScenarioSelector({ scenarios, onSelect, onCustom }: ScenarioSele
         ))}
       </div>
       <button
+        data-testid="scenario-custom"
         onClick={onCustom}
         className="w-full py-3 border border-dashed border-slate-300 rounded-lg text-sm text-slate-500 hover:border-slate-500 hover:text-slate-900 transition"
       >

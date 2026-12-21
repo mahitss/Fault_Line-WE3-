@@ -9,7 +9,6 @@ import {
   Node,
   Edge,
   MarkerType,
-  useReactFlow,
   useNodesState,
   useEdgesState,
 } from "@xyflow/react";
@@ -40,7 +39,6 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(defaultNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(defaultEdges);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const { fitView } = useReactFlow();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,7 +68,6 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
 
     setNodes(initialNodes);
     setEdges(initialEdges);
-    fitView();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario]);
 

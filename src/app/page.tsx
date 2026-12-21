@@ -14,6 +14,21 @@ const GraphViewer = dynamic(
 import type { Scenario } from "@/lib/graph-schema";
 import { SCENARIOS } from "@/data/scenarios";
 
+const CUSTOM_PROBES = [
+  {
+    id: "custom-probe-1",
+    question: "What is the root cause of this issue?",
+    targetNodeId: "root-cause",
+    expectedInsight: "Identify the fundamental problem behind the bug.",
+  },
+  {
+    id: "custom-probe-2",
+    question: "What prerequisite concept might be misunderstood?",
+    targetNodeId: "missing-prerequisite",
+    expectedInsight: "Identify the gap in prerequisite knowledge.",
+  },
+];
+
 export default function DiagnosticStudio() {
   const [scenario, setScenario] = useState<Scenario | null>(SCENARIOS[0] ?? null);
   const [customMode, setCustomMode] = useState(false);
@@ -103,7 +118,7 @@ export default function DiagnosticStudio() {
   }, []);
 
   const runTrace = useCallback(async () => {
-    if (!scenario) return;
+    if (!scenario && !customMode) return;
     setIsTracing(true);
     setTraceError(null);
 
@@ -112,7 +127,7 @@ export default function DiagnosticStudio() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scenarioId: scenario.id,
+          scenarioId: scenario?.id ?? "custom",
           probeAnswers,
         }),
       });
@@ -145,7 +160,7 @@ export default function DiagnosticStudio() {
       setTraceError("Unable to reach the diagnostic engine.");
       setIsTracing(false);
     }
-  }, [scenario, probeAnswers]);
+  }, [scenario, customMode, probeAnswers]);
 
   const handleRepairAnswer = useCallback((selectedIndex: number | null) => {
     setRepairSelected(selectedIndex);
@@ -217,31 +232,39 @@ export default function DiagnosticStudio() {
             <h1 className="text-2xl font-semibold text-slate-900">{scenario ? scenario.title : "Custom Input"}</h1>
             <p className="text-slate-600 text-sm">{scenario ? scenario.domain : "Bring your own code snippet."}</p>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={handleSelectScenario.bind(null, SCENARIOS[0].id)}
-              className="px-4 py-2 text-sm border border-border rounded hover:bg-slate-100"
-            >
-              Seeded Scenarios
-            </button>
+          <div className="flex gap-2 flex-wrap">
+            {SCENARIOS.map((s) => (
+              <button
+                key={s.id}
+                data-testid={`scenario-${s.id}`}
+                onClick={() => handleSelectScenario(s.id)}
+                className={`px-3 py-2 text-xs border border-border rounded hover:bg-slate-100 truncate max-w-[200px] ${
+                  scenario?.id === s.id ? "bg-slate-100 border-slate-400 text-slate-900 font-medium" : "text-slate-600"
+                }`}
+                title={s.title}
+              >
+                {s.title}
+              </button>
+            ))}
             {customMode ? (
               <button
-                onClick={handleSelectScenario.bind(null, SCENARIOS[0].id)}
-                className="px-4 py-2 text-sm bg-slate-900 text-white rounded hover:bg-slate-800"
+                onClick={() => handleSelectScenario(SCENARIOS[0].id)}
+                className="px-3 py-2 text-xs bg-slate-900 text-white rounded hover:bg-slate-800"
               >
                 Back to Seeded
               </button>
             ) : (
               <button
+                data-testid="scenario-custom"
                 onClick={handleCustomMode}
-                className="px-4 py-2 text-sm border border-border rounded hover:bg-slate-100"
+                className="px-3 py-2 text-xs border border-border rounded hover:bg-slate-100"
               >
                 Custom Input
               </button>
             )}
             <button
               onClick={handleResetProgress}
-              className="px-4 py-2 text-sm border border-border rounded text-crimson-700 hover:bg-crimson-50 hover:text-crimson-900 transition"
+              className="px-3 py-2 text-xs border border-border rounded text-crimson-700 hover:bg-crimson-50 hover:text-crimson-900 transition"
             >
               Reset Progress
             </button>
@@ -264,7 +287,7 @@ export default function DiagnosticStudio() {
             </section>
 
             <ProbeUI
-              probes={scenario ? scenario.probes : []}
+              probes={scenario ? scenario.probes : CUSTOM_PROBES}
               answers={probeAnswers}
               onChange={handleAnswerChange}
             />
@@ -272,7 +295,11 @@ export default function DiagnosticStudio() {
             <div className="flex gap-3">
               <button
                 onClick={runTrace}
-                disabled={isTracing || !scenario || Object.values(probeAnswers).some((a) => !a.trim())}
+                disabled={
+                  isTracing ||
+                  (!scenario && !customMode) ||
+                  Object.values(probeAnswers).some((a) => !a.trim())
+                }
                 className="flex-1 bg-slate-900 text-white px-6 py-3 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-800 transition"
               >
                 {isTracing ? "Tracing Fault..." : "Run Fault Trace"}

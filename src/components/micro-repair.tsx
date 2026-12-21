@@ -15,9 +15,9 @@ export function MicroRepair({ scenario, selectedIndex, onAnswerChange, onSubmit,
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm onClick={onClose}" />
+      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-0 pointer-events-none onClick={onClose}" />
 
-      <div className="bg-white w-full max-w-md rounded-xl shadow-2xl border border-border flex flex-col">
+      <div className="relative z-10 bg-white w-full max-w-md rounded-xl shadow-2xl border border-border flex flex-col pointer-events-auto">
         <div className="p-5 border-b border-border">
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />

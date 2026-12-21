@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} bg-slate-50 text-slate-900`}>
+      <body className={`${inter.variable} bg-slate-50 text-slate-900 overflow-x-hidden`}>
         {children}
       </body>
     </html>
