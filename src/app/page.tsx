@@ -76,13 +76,30 @@ export default function DiagnosticStudio() {
     setRepairOpen(false);
   }, []);
 
-  const handleAnswerChange = useCallback((probeId: string, value: string) => {
-    setProbeAnswers((prev) => ({ ...prev, [probeId]: value }));
+  const handleResetProgress = useCallback(() => {
+    setDiagnosis(null);
+    setTraceError(null);
+    setRepairOpen(false);
+    setProbeAnswers({});
+    setRepairSelected(null);
     try {
-      localStorage.setItem("faultline:answers", JSON.stringify({ ...probeAnswers, [probeId]: value }));
+      localStorage.removeItem("faultline:answers");
+      localStorage.removeItem("faultline:scenario");
     } catch {
       // Ignore localStorage errors.
     }
+  }, []);
+
+  const handleAnswerChange = useCallback((probeId: string, value: string) => {
+    setProbeAnswers((prev) => {
+      const next = { ...prev, [probeId]: value };
+      try {
+        localStorage.setItem("faultline:answers", JSON.stringify(next));
+      } catch {
+        // Ignore localStorage errors.
+      }
+      return next;
+    });
   }, []);
 
   const runTrace = useCallback(async () => {
@@ -222,6 +239,12 @@ export default function DiagnosticStudio() {
                 Custom Input
               </button>
             )}
+            <button
+              onClick={handleResetProgress}
+              className="px-4 py-2 text-sm border border-border rounded text-crimson-700 hover:bg-crimson-50 hover:text-crimson-900 transition"
+            >
+              Reset Progress
+            </button>
           </div>
         </header>
 

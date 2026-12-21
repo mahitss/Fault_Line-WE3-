@@ -130,6 +130,7 @@ If neither key is set, FaultLine automatically uses the deterministic fallback e
 | `pnpm build` | Production build |
 | `pnpm start` | Start production server |
 | `pnpm lint` | Run ESLint |
+| `pnpm test` | Run Vitest unit tests |
 
 ---
 

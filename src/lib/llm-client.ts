@@ -21,7 +21,7 @@ function deterministicDiagnose(req: DiagnoseRequest): Diagnosis {
   const rootFaultByScenario: Record<string, string> = {
     "recursion-base-case": "base-case-termination",
     "sql-join-fanout": "cardinality-uniqueness",
-    "pointer-aliasing": "pass-by-value-vs-pointer",
+    "pointer-aliasing": "pass-by-value",
   };
 
   const rootFaultNodeId = rootFaultByScenario[req.scenarioId] ?? null;
