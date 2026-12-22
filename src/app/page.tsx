@@ -7,6 +7,7 @@ import { ScenarioSelector } from "@/components/scenario-selector";
 import { ProbeUI } from "@/components/probe-ui";
 import { MicroRepair } from "@/components/micro-repair";
 import { PerturbationSim } from "@/components/perturbation-sim";
+import { ReasoningTimeline } from "@/components/reasoning-timeline";
 import { buildStudyCardMarkdown, buildStudyCardJson, sanitizeForExport } from "@/lib/study-card";
 
 const GraphViewer = dynamic(
@@ -74,6 +75,31 @@ export default function DiagnosticStudio() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
+      // URL query param takes precedence for deep-linking
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlScenario = urlParams.get("scenario");
+      if (urlScenario) {
+        const found = SCENARIOS.find((s) => s.id === urlScenario);
+        if (found) {
+          setScenario(found);
+          setCustomMode(false);
+          setDiagnosis(null);
+          setProbeAnswers({});
+          setTraceError(null);
+          setRepairOpen(false);
+          setRepairSelected(null);
+          setRepairJustification("");
+          setStudyCardCopied(false);
+          setCustomNodes([]);
+          setCustomEdges([]);
+          try {
+            localStorage.setItem("faultline:scenario", JSON.stringify(urlScenario));
+          } catch {
+            // Ignore localStorage errors.
+          }
+          return;
+        }
+      }
       const raw = localStorage.getItem("faultline:scenario");
       if (raw) {
         const id = JSON.parse(raw);
@@ -103,6 +129,8 @@ export default function DiagnosticStudio() {
       setCustomEdges([]);
       try {
         localStorage.setItem("faultline:scenario", JSON.stringify(id));
+        // Update URL for deep-linking (no reload)
+        window.history.replaceState({}, "", `?scenario=${id}`);
       } catch {
         // Ignore localStorage errors.
       }
@@ -121,6 +149,11 @@ export default function DiagnosticStudio() {
     setStudyCardCopied(false);
     setCustomNodes([]);
     setCustomEdges([]);
+    try {
+      window.history.replaceState({}, "", "?scenario=custom");
+    } catch {
+      // Ignore.
+    }
   }, []);
 
   const handleResetProgress = useCallback(() => {
@@ -646,22 +679,10 @@ export default function DiagnosticStudio() {
                 customNodes={customNodes.length > 0 ? customNodes : undefined}
                 customEdges={customEdges.length > 0 ? customEdges : undefined}
               />
-              {diagnosis && (
-                <div className="mt-5 p-4 bg-slate-50 border border-border rounded-lg">
-                  <h3 className="text-sm font-semibold text-slate-900 mb-2">Diagnostic Reasoning</h3>
-                  <p className="text-sm text-slate-700 mb-3">{diagnosis.reasoningTrace}</p>
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className={`px-2 py-1 rounded font-medium ${diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-                      {diagnosis.isFallback ? "Deterministic Fallback" : "Live AI Mode"}
-                    </span>
-                    <span className="text-slate-500">Confidence: {(diagnosis.confidence * 100).toFixed(0)}%</span>
-                    {diagnosis.fallbackReason && (
-                      <span className="text-slate-500 italic">{diagnosis.fallbackReason}</span>
-                    )}
-                  </div>
-                  <p className="text-sm text-slate-600">{diagnosis.repairHint}</p>
-                </div>
-              )}
+              <ReasoningTimeline
+                scenario={scenario}
+                diagnosis={diagnosis}
+              />
             </section>
           </div>
         </div>

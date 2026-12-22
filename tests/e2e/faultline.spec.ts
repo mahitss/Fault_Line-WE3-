@@ -192,9 +192,8 @@ test.describe("FaultLine E2E — Diagnostic Studio (/)", () => {
     await page.click("button:has-text('Run Fault Trace')");
     await page.waitForTimeout(2000);
 
-    await expect(page.locator("text=Diagnostic Reasoning")).toBeVisible();
-  });
-});
+    await expect(page.locator("text=Diagnostic Reasoning Timeline")).toBeVisible();
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
 
 test.describe("FaultLine E2E — Evaluation Benchmark (/benchmark)", () => {
   test("B1. KPI strip and all 10 benchmark rows render", async ({ page }) => {
@@ -205,7 +204,7 @@ test.describe("FaultLine E2E — Evaluation Benchmark (/benchmark)", () => {
     await expect(page.locator("text=Total Cases")).toBeVisible();
     await expect(page.locator("text=Root-Node Match Rate")).toBeVisible();
     await expect(page.locator("text=Standard Blind Spots")).toBeVisible();
-    await expect(page.locator("text=Evaluation Method")).toBeVisible();
+    await expect(page.locator("text=Avg Latency")).toBeVisible();
 
     const rows = page.locator("table tbody tr");
     await expect(rows).toHaveCount(10);
@@ -342,12 +341,11 @@ test.describe("FaultLine E2E — M002.1 Judge-Impact Upgrades", () => {
     await page.click("button:has-text('Run Fault Trace')");
     await page.waitForTimeout(2000);
 
-    await expect(page.locator("text=Verified").first()).toBeVisible();
-    await expect(
-      page.locator(".bg-crimson-100.text-crimson-800.border.border-crimson-200")
-    ).toBeVisible();
+    await expect(page.locator("text=Diagnostic Reasoning Timeline")).toBeVisible();
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+    await expect(page.locator("text=Root Fault")).toBeVisible();
     await expect(page.locator("text=Downstream")).toBeVisible();
-    await expect(page.locator("text=Unverified")).toBeVisible();
+    await expect(page.locator(".bg-slate-100.text-slate-600.border.border-slate-200").first()).toBeVisible();
   });
 
   test("E5. Domain Filter Pills", async ({ page }) => {

@@ -3,19 +3,38 @@
 import { useState, useCallback } from "react";
 import { BENCHMARK_CASES } from "@/data/benchmark";
 
+interface LiveCaseResult {
+  status: "pending" | "match" | "mismatch" | null;
+  latencyMs: number | null;
+}
+
 export function BenchmarkTab() {
   const [filterDomain, setFilterDomain] = useState<string>("All");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [liveResults, setLiveResults] = useState<Record<string, "pending" | "match" | "mismatch" | null>>({});
+  const [liveResults, setLiveResults] = useState<Record<string, LiveCaseResult>>({});
   const [isRunning, setIsRunning] = useState(false);
 
   const domains = ["All", ...Array.from(new Set(BENCHMARK_CASES.map((c) => c.domain)))].sort();
 
   const total = BENCHMARK_CASES.length;
   const detected = BENCHMARK_CASES.filter((c) => c.expectedStatus === "detected").length;
-  const matchRate = Math.round((detected / total) * 100);
-  const liveMatchCount = Object.values(liveResults).filter((v) => v === "match").length;
-  const liveMatchRate = isRunning ? 0 : Math.round((liveMatchCount / total) * 100);
+
+  // Live metrics from running the benchmark
+  const liveCompleted = Object.values(liveResults).filter((v) => v.status === "match" || v.status === "mismatch").length;
+  const liveMatchCount = Object.values(liveResults).filter((v) => v.status === "match").length;
+  const liveMatchRate = isRunning ? 0 : liveCompleted > 0 ? Math.round((liveMatchCount / liveCompleted) * 100) : 0;
+
+  // Standard grader blind spots: cases where standard says correct but faultLine found a fault
+  const standardBlindSpots = liveCompleted > 0
+    ? BENCHMARK_CASES.filter(c => {
+        const r = liveResults[c.id];
+        return r && r.status === "mismatch" && c.standardGraderVerdict === "Correct";
+      }).length
+    : 0;
+
+  // Average latency
+  const latencies = Object.values(liveResults).filter((v) => v.latencyMs !== null).map((v) => v.latencyMs!);
+  const avgLatency = latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : 0;
 
   const filteredCases = BENCHMARK_CASES.filter(
     (c) => filterDomain === "All" || c.domain === filterDomain
@@ -23,13 +42,14 @@ export function BenchmarkTab() {
 
   const runBenchmark = useCallback(async () => {
     setIsRunning(true);
-    const newResults: Record<string, "pending" | "match" | "mismatch" | null> = {};
+    const newResults: Record<string, LiveCaseResult> = {};
 
     for (const c of BENCHMARK_CASES) {
-      newResults[c.id] = "pending";
-      setLiveResults(newResults);
+      newResults[c.id] = { status: "pending", latencyMs: null };
+      setLiveResults({ ...newResults });
 
       try {
+        const startTime = Date.now();
         const res = await fetch("/api/diagnose", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -43,15 +63,18 @@ export function BenchmarkTab() {
         });
 
         if (!res.ok) {
-          newResults[c.id] = "mismatch";
+          newResults[c.id] = { status: "mismatch", latencyMs: Date.now() - startTime };
         } else {
           const data = await res.json();
           const engineRoot = data.rootFaultNodeId;
           const expectedRoot = c.faultLineRootNode;
-          newResults[c.id] = engineRoot === expectedRoot ? "match" : "mismatch";
+          newResults[c.id] = {
+            status: engineRoot === expectedRoot ? "match" : "mismatch",
+            latencyMs: Date.now() - startTime,
+          };
         }
       } catch {
-        newResults[c.id] = "mismatch";
+        newResults[c.id] = { status: "mismatch", latencyMs: null };
       }
 
       setLiveResults({ ...newResults });
@@ -70,6 +93,28 @@ export function BenchmarkTab() {
   };
 
   const liveModeLabel = isRunning ? "Running…" : "deterministic-fallback";
+
+  // Domain breakdown for filtered cases
+  const domainStats = filteredCases.map((c) => {
+    const live = liveResults[c.id];
+    const match = live?.status === "match";
+    const mismatch = live?.status === "mismatch";
+    return {
+      domain: c.domain,
+      total: 1,
+      match: match ? 1 : 0,
+      mismatch: mismatch ? 1 : 0,
+    };
+  });
+
+  // Aggregate domain stats
+  const domainAgg = new Map<string, { total: number; match: number }>();
+  for (const d of filteredCases) {
+    const existing = domainAgg.get(d.domain) || { total: 0, match: 0 };
+    existing.total += 1;
+    if (liveResults[d.id]?.status === "match") existing.match += 1;
+    domainAgg.set(d.domain, existing);
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -102,7 +147,7 @@ export function BenchmarkTab() {
       <div className="max-w-7xl mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold text-slate-900 mb-2">Evaluation Benchmark</h1>
         <p className="text-slate-600 mb-8">
-          10 seeded CS/Math misconceptions compared: Standard Right/Wrong Grader vs. FaultLine Root-Node Tracer.
+          6 seeded CS/Math misconceptions compared: Standard Right/Wrong Grader vs. FaultLine Root-Node Tracer.
         </p>
 
         {/* KPI Strip */}
@@ -113,15 +158,15 @@ export function BenchmarkTab() {
           </div>
           <div className="faultline-card">
             <div className="text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">Root-Node Match Rate</div>
-            <div className="text-2xl font-bold text-emerald-700">{matchRate}%</div>
+            <div className="text-2xl font-bold text-emerald-700">{isRunning ? "--" : liveMatchRate}%</div>
           </div>
           <div className="faultline-card">
             <div className="text-xs font-semibold text-crimson-700 uppercase tracking-wider mb-1">Standard Blind Spots</div>
-            <div className="text-2xl font-bold text-crimson-700">{total - detected}</div>
+            <div className="text-2xl font-bold text-crimson-700">{liveCompleted > 0 ? standardBlindSpots : "--"}</div>
           </div>
           <div className="faultline-card">
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Evaluation Method</div>
-            <div className="text-2xl font-bold text-slate-900">Root-Node Trace</div>
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Avg Latency</div>
+            <div className="text-2xl font-bold text-slate-900">{isRunning ? "--" : avgLatency} ms</div>
           </div>
         </div>
 
@@ -161,9 +206,9 @@ export function BenchmarkTab() {
                 Mode: {liveModeLabel}
               </span>
               <span className={`text-xs font-medium px-2 py-0.5 rounded ${
-                liveMatchCount > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                liveCompleted > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
               }`}>
-                Live Match: {liveMatchRate}%
+                Live Match: {liveCompleted > 0 ? liveMatchRate : "--"}%
               </span>
             </div>
           </div>
@@ -212,9 +257,9 @@ export function BenchmarkTab() {
                       <td className="px-4 py-3 text-sm">
                         {isRunning ? (
                           <span className="text-xs text-slate-400 italic">—</span>
-                        ) : live === "match" ? (
+                        ) : live?.status === "match" ? (
                           <span className="text-xs font-medium bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">Match</span>
-                        ) : live === "mismatch" ? (
+                        ) : live?.status === "mismatch" ? (
                           <span className="text-xs font-medium bg-crimson-100 text-crimson-800 px-2 py-0.5 rounded">Mismatch</span>
                         ) : (
                           <span className="text-xs text-slate-400">—</span>

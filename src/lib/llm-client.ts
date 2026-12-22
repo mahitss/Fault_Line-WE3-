@@ -131,6 +131,9 @@ function deterministicDiagnose(req: DiagnoseRequest): Diagnosis {
     "recursion-base-case": "base-case-termination",
     "sql-join-fanout": "cardinality-uniqueness",
     "pointer-aliasing": "pass-by-value",
+    "async-race-condition": "concurrency-race",
+    "big-o-hidden-loop": "nested-loops",
+    "bayes-base-rate": "conditional-prob",
   };
 
   const rootFaultNodeId = rootFaultByScenario[req.scenarioId] ?? null;
