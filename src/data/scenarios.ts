@@ -1,4 +1,4 @@
-import type { Scenario } from "@/lib/graph-schema";
+import type { Scenario, PerturbationCase } from "@/lib/graph-schema";
 
 /**
  * 3 Rich Seeded Scenarios — CS/Math misconceptions with prerequisite fault graphs.
@@ -81,6 +81,32 @@ export const SCENARIOS: Scenario[] = [
       "probe-1": "The base case only checks n === 1, so sum(-3) skips it entirely and keeps recursing downward forever — there's nothing to stop the stack.",
       "probe-2": "No. sum(5) = 15 is just the happy path; one correct output doesn't prove the base case handles n <= 0 or non-integers.",
     },
+    perturbationCases: [
+      {
+        id: "pert-recursion-5",
+        label: "n = 5",
+        inputSummary: "sum(5)",
+        studentAssumption: "sum(5) = 15 — function works correctly.",
+        actualBehavior: "sum(5) returns 15 via correct base-case chain.",
+        breaksInvariant: "holds",
+      },
+      {
+        id: "pert-recursion-0",
+        label: "n = 0",
+        inputSummary: "sum(0)",
+        studentAssumption: "Returns 0 or works similarly to sum(5).",
+        actualBehavior: "Base case n === 1 is never reached; recurse into sum(-1), sum(-2)... infinite recursion.",
+        breaksInvariant: "breaks",
+      },
+      {
+        id: "pert-recursion-neg3",
+        label: "n = -3",
+        inputSummary: "sum(-3)",
+        studentAssumption: "Student might assume it handles negative gracefully.",
+        actualBehavior: "n === 1 never reached; sum(-4), sum(-5)... infinite recursion until stack overflow.",
+        breaksInvariant: "breaks",
+      },
+    ],
     microRepair: {
       challengeId: "repair-recursion-base-case",
       question: "Which change best fixes the base case for all integer inputs n >= 0?",
@@ -168,6 +194,32 @@ WHERE o.order_date >= '2024-01-01';`,
       "probe-1": "Joining on item_id = customer_id matches multiple customers to the same item because item_id isn't unique — that's a cartesian fan-out.",
       "probe-2": "Primary keys must uniquely identify each row. Joining on a non-unique column like item_id breaks the cardinality assumption.",
     },
+    perturbationCases: [
+      {
+        id: "pert-sql-1to1",
+        label: "1:1 Unique Orders",
+        inputSummary: "JOIN orders o JOIN order_items i ON o.order_id = i.order_id",
+        studentAssumption: "Each order has exactly one order_items row; results match orders 1:1.",
+        actualBehavior: "Each order_id in order_items is unique, so no row multiplication occurs.",
+        breaksInvariant: "holds",
+      },
+      {
+        id: "pert-sql-1toN",
+        label: "1:N Multiple Line Items",
+        inputSummary: "JOIN orders o JOIN order_items i ON o.order_id = i.order_id",
+        studentAssumption: "Each order appears once in results.",
+        actualBehavior: "An order with 3 line items appears 3 times — row multiplication (fan-out).",
+        breaksInvariant: "breaks",
+      },
+      {
+        id: "pert-sql-nullFK",
+        label: "NULL Foreign Key",
+        inputSummary: "JOIN orders o LEFT JOIN customers c ON o.customer_id = c.customer_id",
+        studentAssumption: "NULL customer_id still matches something.",
+        actualBehavior: "NULL never equals anything (even NULL); the row is dropped from INNER JOIN results.",
+        breaksInvariant: "edge-case",
+      },
+    ],
     microRepair: {
       challengeId: "repair-sql-join",
       question: "Which join condition correctly links order_items to its parent order?",
@@ -258,6 +310,32 @@ WHERE o.order_date >= '2024-01-01';`,
       "probe-1": "swap receives copies of x and y (pass-by-value). Mutating the local parameters inside swap doesn't affect the originals in main.",
       "probe-2": "Pass pointers (int *a, int *b) and dereference them so swap writes back to the original memory addresses in main.",
     },
+    perturbationCases: [
+      {
+        id: "pert-pointer-distinct",
+        label: "Distinct Buffers",
+        inputSummary: "swap(&x, &y) where x and y are at different addresses.",
+        studentAssumption: "After swap, x has y's old value and y has x's old value.",
+        actualBehavior: "Pointers point to different locations; dereferencing and swapping works correctly.",
+        breaksInvariant: "holds",
+      },
+      {
+        id: "pert-pointer-aliased",
+        label: "Aliased Pointers (a == b)",
+        inputSummary: "swap(&x, &x) where both pointers point to the same address.",
+        studentAssumption: "Value stays the same since both point to same memory.",
+        actualBehavior: "First line writes *a = *b (same value), second writes *b = *a (same value) — works, but misleading.",
+        breaksInvariant: "edge-case",
+      },
+      {
+        id: "pert-pointer-passval",
+        label: "Pass-by-Value Copy",
+        inputSummary: "swap(x, y) where x and y are int values (not pointers).",
+        studentAssumption: "After swap, x and y are swapped in main.",
+        actualBehavior: "swap receives copies; mutations happen on local copies only; x and y unchanged in main.",
+        breaksInvariant: "breaks",
+      },
+    ],
     microRepair: {
       challengeId: "repair-pointer-alias",
       question: "Which signature lets swap mutate the caller's variables?",

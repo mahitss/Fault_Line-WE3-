@@ -5,6 +5,7 @@ import { validateDiagnoseRequest } from "@/lib/validators";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const startTime = Date.now();
   try {
     let body: unknown;
     try {
@@ -26,11 +27,14 @@ export async function POST(req: Request) {
 
     const diagnosis = await runDiagnosis(validated.data);
 
+    const latencyMs = Date.now() - startTime;
+
     return NextResponse.json({
       ...diagnosis,
       mode: process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY
         ? "live"
         : "deterministic-fallback",
+      latencyMs,
     });
   } catch {
     // Never leak stack traces or internal details to the client.

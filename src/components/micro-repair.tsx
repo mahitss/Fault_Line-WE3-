@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { Scenario } from "@/lib/graph-schema";
 
 interface MicroRepairProps {
@@ -17,6 +18,14 @@ export function MicroRepair({ scenario, selectedIndex, justification, onAnswerCh
   const hasJustification = justification.trim().length >= 15;
   const isCorrect = selectedIndex === correctOptionIndex;
   const canSubmit = selectedIndex !== null && hasJustification;
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

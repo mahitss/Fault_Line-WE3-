@@ -120,6 +120,16 @@ The Evaluation Benchmark page now includes:
 - **Expandable row drill-down** showing full misconception rationale and expected root node.
 - **"Run All Against Engine"** button that executes all 10 cases through the live diagnostic API and updates match-rate KPI dynamically.
 
+### Interactive Perturbation Sandbox (M004.1)
+Clickable "Break It Live" probes for each seeded scenario let judges click an edge-case input (e.g., `sum(-3)` for recursion, `1:N Multiple Line Items` for SQL) and immediately see the student's assumption vs. actual behavior with a classification badge (Holds / Edge Case / Breaks Invariant). Pure deterministic data — zero code execution.
+
+### API Latency Telemetry
+Every `POST /api/diagnose` response includes `latencyMs` (server-side processing time), and the Diagnostic Studio displays a mode + latency chip (e.g., `Deterministic Fallback · 12 ms`).
+
+### Keyboard Accessibility & Focus Polish
+- **Escape key** closes the Micro-Repair dialog and React Flow node inspector panel.
+- All interactive controls have `aria-label`s and `focus-visible:outline` / `focus-visible:ring-2` styles for keyboard navigation.
+
 ---
 
 ## Transparent AI / Fallback Disclosure

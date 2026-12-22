@@ -6,6 +6,7 @@ import { Navbar } from "@/components/navbar";
 import { ScenarioSelector } from "@/components/scenario-selector";
 import { ProbeUI } from "@/components/probe-ui";
 import { MicroRepair } from "@/components/micro-repair";
+import { PerturbationSim } from "@/components/perturbation-sim";
 import { buildStudyCardMarkdown, buildStudyCardJson, sanitizeForExport } from "@/lib/study-card";
 
 const GraphViewer = dynamic(
@@ -67,6 +68,7 @@ export default function DiagnosticStudio() {
   const [studyCardCopied, setStudyCardCopied] = useState(false);
   const [customNodes, setCustomNodes] = useState<any[]>([]);
   const [customEdges, setCustomEdges] = useState<any[]>([]);
+  const [diagnosisLatencyMs, setDiagnosisLatencyMs] = useState<number | null>(null);
 
   // Load persisted scenario state on mount (SSR-safe).
   useEffect(() => {
@@ -199,6 +201,7 @@ export default function DiagnosticStudio() {
         isFallback: data.isFallback,
         fallbackReason: data.fallbackReason,
         mode: data.mode,
+        latencyMs: data.latencyMs,
       });
 
       // Set custom graph nodes/edges if synthesized.
@@ -208,6 +211,9 @@ export default function DiagnosticStudio() {
       if (data.customEdges) {
         setCustomEdges(data.customEdges);
       }
+
+      // Store latency from response.
+      setDiagnosisLatencyMs(data.latencyMs);
 
       // Offer repair if a root fault was found.
       if (data.rootFaultNodeId) {
@@ -374,6 +380,17 @@ export default function DiagnosticStudio() {
     saveMastery(next);
   }, [diagnosis, scenario, saveMastery]);
 
+  // Escape key handler: close Micro-Repair dialog
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (repairOpen) setRepairOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [repairOpen]);
+
   if (!scenario && !customMode) {
     return (
       <div className="min-h-screen flex flex-col">
@@ -515,6 +532,8 @@ export default function DiagnosticStudio() {
               onSampleFill={handleSampleFill}
             />
 
+            <PerturbationSim scenario={scenario} />
+
             <div className="flex gap-3">
               <button
                 onClick={runTrace}
@@ -581,6 +600,11 @@ export default function DiagnosticStudio() {
                     <span className={`text-xs font-medium px-2 py-1 rounded ${diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
                       {diagnosis.isFallback ? "Deterministic Fallback" : "Live AI Mode"}
                     </span>
+                    {diagnosis.latencyMs !== undefined && (
+                      <span className="text-xs font-medium bg-slate-100 text-slate-600 px-2 py-1 rounded border border-slate-200">
+                        {diagnosis.latencyMs} ms
+                      </span>
+                    )}
                     <p className="text-[10px] text-emerald-700 mt-2 italic">
                       Traces counterfactual probes against the prerequisite graph — even when surface output looks correct.
                     </p>

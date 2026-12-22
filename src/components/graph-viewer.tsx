@@ -150,6 +150,15 @@ export function GraphViewer({ scenario, nodeStatuses, customNodes, customEdges }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodeStatuses, nodes.length, setNodes]);
 
+  // Escape key handler: close node inspector panel
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedNodeId(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedNodeId]);
+
   const handleNodeClick = (_event: React.MouseEvent | React.TouchEvent, node: Node) => {
     setSelectedNodeId(node.id === selectedNodeId ? null : node.id);
   };
