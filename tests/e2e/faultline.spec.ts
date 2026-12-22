@@ -88,7 +88,7 @@ test.describe("FaultLine E2E — Diagnostic Studio (/)", () => {
     await node.click();
     await page.waitForTimeout(500);
 
-    await expect(page.locator("text=Status")).toBeVisible();
+    await expect(page.locator("text=Status").nth(1)).toBeVisible();
   });
 
   test("A5. Run Fault Trace — loading, API 200, graph colors update, Micro-Repair opens", async ({ page }) => {
@@ -272,3 +272,115 @@ test.describe("FaultLine E2E — XSS Security", () => {
     await expect(probes.nth(0)).toHaveValue("<script>alert(1)</script>");
   });
 });
+
+test.describe("FaultLine E2E — M002.1 Judge-Impact Upgrades", () => {
+  test("E1. Sample Misconception 1-Click Fill", async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.waitForTimeout(3000);
+
+    const sampleBtn = page.locator("button:has-text('💡 Try Sample Misconception')");
+    await expect(sampleBtn).toBeVisible();
+    await sampleBtn.click();
+    await page.waitForTimeout(500);
+
+    const probes = page.locator("textarea");
+    await expect(probes.nth(0)).toHaveValue(/base case/);
+    await expect(probes.nth(1)).toHaveValue(/happy.path/);
+  });
+
+  test("E2. Standard Grader vs FaultLine Contrast Strip", async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.waitForTimeout(3000);
+
+    const probes = page.locator("textarea");
+    await probes.nth(0).fill("The base case only checks n === 1, so negative inputs recurse forever.");
+    await probes.nth(1).fill("No, one correct output does not prove termination for all inputs.");
+
+    await page.click("button:has-text('Run Fault Trace')");
+    await page.waitForTimeout(2000);
+
+    await expect(page.locator("text=Standard Right/Wrong Grader")).toBeVisible();
+    await expect(page.locator("text=FaultLine Root-Cause Trace")).toBeVisible();
+    await expect(
+      page.locator(".font-mono.text-emerald-900")
+    ).toBeVisible();
+  });
+
+  test("E3. Study Card Export — Copy MD + Download JSON", async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.waitForTimeout(3000);
+
+    const probes = page.locator("textarea");
+    await probes.nth(0).fill("The base case only checks n === 1, so negative inputs recurse forever.");
+    await probes.nth(1).fill("No, one correct output does not prove termination for all inputs.");
+
+    await page.click("button:has-text('Run Fault Trace')");
+    await page.waitForTimeout(2000);
+
+    await expect(page.locator("button:has-text('Copy Study Card (MD)')")).toBeVisible();
+    await expect(page.locator("button:has-text('Download JSON')")).toBeVisible();
+
+    await page.click("button:has-text('Copy Study Card (MD)')", { force: true });
+    await page.waitForTimeout(500);
+    // Clipboard may be restricted in headless; just verify button responded
+    await expect(page.locator("button:has-text('Copy Study Card (MD)')")).toBeVisible();
+  });
+
+  test("E4. React Flow Fault Path Highlighting + Legend", async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    await page.waitForTimeout(3000);
+
+    const probes = page.locator("textarea");
+    await probes.nth(0).fill("The base case only checks n === 1, so negative inputs recurse forever.");
+    await probes.nth(1).fill("No, one correct output does not prove termination for all inputs.");
+
+    await page.click("button:has-text('Run Fault Trace')");
+    await page.waitForTimeout(2000);
+
+    await expect(page.locator("text=Verified").first()).toBeVisible();
+    await expect(
+      page.locator(".bg-crimson-100.text-crimson-800.border.border-crimson-200")
+    ).toBeVisible();
+    await expect(page.locator("text=Downstream")).toBeVisible();
+    await expect(page.locator("text=Unverified")).toBeVisible();
+  });
+
+  test("E5. Domain Filter Pills", async ({ page }) => {
+    await page.goto(`${BASE_URL}/benchmark`, { waitUntil: "networkidle" });
+
+    await expect(page.locator("text=Filter by Domain:")).toBeVisible();
+    await expect(page.locator("button:has-text('All')").first()).toBeVisible();
+    await expect(page.locator("button:has-text('CS / DSA')")).toBeVisible();
+    await expect(page.locator("button:has-text('DBMS')")).toBeVisible();
+    await expect(page.locator("button:has-text('Math / Discrete')")).toBeVisible();
+
+    await page.locator("button:has-text('DBMS')").click();
+    await page.waitForTimeout(500);
+
+    const rows = page.locator("table tbody tr");
+    await expect(rows).toHaveCount(2); // 2 DBMS cases
+  });
+
+  test("E6. Row Drill-Down Expansion", async ({ page }) => {
+    await page.goto(`${BASE_URL}/benchmark`, { waitUntil: "networkidle" });
+
+    const firstRow = page.locator("table tbody tr").first();
+    await firstRow.click();
+    await page.waitForTimeout(500);
+
+    await expect(page.locator("text=Student Code")).toBeVisible();
+    await expect(page.locator("text=Why Standard Grader Misses It")).toBeVisible();
+    await expect(page.locator("text=Expected Root Node")).toBeVisible();
+  });
+
+  test("E7. Live Verification Runner", async ({ page }) => {
+    await page.goto(`${BASE_URL}/benchmark`, { waitUntil: "networkidle" });
+
+    await expect(page.locator("text=Run All Against Engine")).toBeVisible();
+    await page.click("text=Run All Against Engine");
+    await page.waitForTimeout(3000);
+
+    await expect(page.locator("text=Live Match:")).toBeVisible();
+  });
+});
+

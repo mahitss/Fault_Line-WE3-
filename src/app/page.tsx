@@ -6,12 +6,13 @@ import { Navbar } from "@/components/navbar";
 import { ScenarioSelector } from "@/components/scenario-selector";
 import { ProbeUI } from "@/components/probe-ui";
 import { MicroRepair } from "@/components/micro-repair";
+import { buildStudyCardMarkdown, buildStudyCardJson, sanitizeForExport } from "@/lib/study-card";
 
 const GraphViewer = dynamic(
   () => import("@/components/graph-viewer").then((mod) => mod.GraphViewer),
   { ssr: false }
 );
-import type { Scenario } from "@/lib/graph-schema";
+import type { Scenario, Diagnosis } from "@/lib/graph-schema";
 import { SCENARIOS } from "@/data/scenarios";
 
 const CUSTOM_PROBES = [
@@ -29,24 +30,31 @@ const CUSTOM_PROBES = [
   },
 ];
 
+const STANDARD_GRADER_VERDICTS: Record<string, { surface: string; verdict: string }> = {
+  "recursion-base-case": {
+    surface: "sum(5) = 15 — correct happy-path output",
+    verdict: "Passing (happy-path only)",
+  },
+  "sql-join-fanout": {
+    surface: "Query runs without errors, returns rows",
+    verdict: "Partially Correct (row count unnoticed)",
+  },
+  "pointer-aliasing": {
+    surface: "Code compiles and runs",
+    verdict: "Incorrect (no visible swap)",
+  },
+};
+
 export default function DiagnosticStudio() {
   const [scenario, setScenario] = useState<Scenario | null>(SCENARIOS[0] ?? null);
   const [customMode, setCustomMode] = useState(false);
   const [probeAnswers, setProbeAnswers] = useState<Record<string, string>>({});
-  const [diagnosis, setDiagnosis] = useState<{
-    reasoningTrace: string;
-    rootFaultNodeId: string | null;
-    nodeStatuses: Record<string, string>;
-    confidence: number;
-    repairHint: string;
-    isFallback: boolean;
-    fallbackReason: string | null;
-    mode: string;
-  } | null>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [isTracing, setIsTracing] = useState(false);
   const [traceError, setTraceError] = useState<string | null>(null);
   const [repairOpen, setRepairOpen] = useState(false);
   const [repairSelected, setRepairSelected] = useState<number | null>(null);
+  const [studyCardCopied, setStudyCardCopied] = useState(false);
 
   // Load persisted scenario state on mount (SSR-safe).
   useEffect(() => {
@@ -74,6 +82,7 @@ export default function DiagnosticStudio() {
       setProbeAnswers({});
       setTraceError(null);
       setRepairOpen(false);
+      setStudyCardCopied(false);
       try {
         localStorage.setItem("faultline:scenario", JSON.stringify(id));
       } catch {
@@ -89,6 +98,7 @@ export default function DiagnosticStudio() {
     setProbeAnswers({});
     setTraceError(null);
     setRepairOpen(false);
+    setStudyCardCopied(false);
   }, []);
 
   const handleResetProgress = useCallback(() => {
@@ -97,6 +107,7 @@ export default function DiagnosticStudio() {
     setRepairOpen(false);
     setProbeAnswers({});
     setRepairSelected(null);
+    setStudyCardCopied(false);
     try {
       localStorage.removeItem("faultline:answers");
       localStorage.removeItem("faultline:scenario");
@@ -117,10 +128,23 @@ export default function DiagnosticStudio() {
     });
   }, []);
 
+  const handleSampleFill = useCallback(
+    (sampleAnswers: Record<string, string>) => {
+      setProbeAnswers(sampleAnswers);
+      try {
+        localStorage.setItem("faultline:answers", JSON.stringify(sampleAnswers));
+      } catch {
+        // Ignore.
+      }
+    },
+    []
+  );
+
   const runTrace = useCallback(async () => {
     if (!scenario && !customMode) return;
     setIsTracing(true);
     setTraceError(null);
+    setStudyCardCopied(false);
 
     try {
       const res = await fetch("/api/diagnose", {
@@ -140,6 +164,7 @@ export default function DiagnosticStudio() {
 
       const data = await res.json();
       setDiagnosis({
+        scenarioId: data.scenarioId ?? scenario?.id ?? "custom",
         reasoningTrace: data.reasoningTrace,
         rootFaultNodeId: data.rootFaultNodeId,
         nodeStatuses: data.nodeStatuses,
@@ -172,7 +197,6 @@ export default function DiagnosticStudio() {
     const isCorrect = repairSelected === scenario.microRepair.correctOptionIndex;
 
     if (isCorrect) {
-      // Flip root fault node to verified and clear downstream.
       const nextStatuses: Record<string, string> = {};
       scenario.nodes.forEach((node) => {
         if (node.id === diagnosis?.rootFaultNodeId) {
@@ -186,7 +210,11 @@ export default function DiagnosticStudio() {
 
       setDiagnosis((prev) => {
         if (!prev) return prev;
-        return { ...prev, nodeStatuses: nextStatuses, repairHint: "Repair accepted — root prerequisite verified." };
+        return {
+          ...prev,
+          nodeStatuses: nextStatuses as Record<string, "unverified" | "verified" | "fault" | "downstream_affected">,
+          repairHint: "Repair accepted — root prerequisite verified.",
+        };
       });
       setRepairOpen(false);
       setRepairSelected(null);
@@ -206,6 +234,38 @@ export default function DiagnosticStudio() {
       });
     }
   }, [scenario, repairSelected, diagnosis]);
+
+  const handleCopyStudyCard = useCallback(() => {
+    if (!scenario || !diagnosis) return;
+    const md = buildStudyCardMarkdown(scenario, diagnosis, probeAnswers);
+    navigator.clipboard
+      .writeText(sanitizeForExport(md))
+      .then(() => {
+        setStudyCardCopied(true);
+        setTimeout(() => setStudyCardCopied(false), 2000);
+      })
+      .catch(() => {
+        // Clipboard access denied — silent fail.
+      });
+  }, [scenario, diagnosis, probeAnswers]);
+
+  const handleDownloadStudyCardJson = useCallback(() => {
+    if (!scenario || !diagnosis) return;
+    const json = buildStudyCardJson(scenario, diagnosis, probeAnswers);
+    const blob = new Blob([sanitizeForExport(json)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `faultline-study-card-${scenario.id}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [scenario, diagnosis, probeAnswers]);
+
+  const standardVerdict = scenario
+    ? STANDARD_GRADER_VERDICTS[scenario.id]
+    : { surface: "N/A", verdict: "N/A" };
 
   if (!scenario && !customMode) {
     return (
@@ -238,9 +298,7 @@ export default function DiagnosticStudio() {
                 key={s.id}
                 data-testid={`scenario-${s.id}`}
                 onClick={() => handleSelectScenario(s.id)}
-                className={`px-3 py-2 text-xs border border-border rounded hover:bg-slate-100 truncate max-w-[200px] ${
-                  scenario?.id === s.id ? "bg-slate-100 border-slate-400 text-slate-900 font-medium" : "text-slate-600"
-                }`}
+                className={`px-3 py-2 text-xs border border-border rounded hover:bg-slate-100 truncate max-w-[200px] ${scenario?.id === s.id ? "bg-slate-100 border-slate-400 text-slate-900 font-medium" : "text-slate-600"}`}
                 title={s.title}
               >
                 {s.title}
@@ -290,6 +348,8 @@ export default function DiagnosticStudio() {
               probes={scenario ? scenario.probes : CUSTOM_PROBES}
               answers={probeAnswers}
               onChange={handleAnswerChange}
+              sampleAnswers={scenario?.sampleAnswers}
+              onSampleFill={handleSampleFill}
             />
 
             <div className="flex gap-3">
@@ -310,6 +370,7 @@ export default function DiagnosticStudio() {
                   setTraceError(null);
                   setRepairOpen(false);
                   setProbeAnswers({});
+                  setStudyCardCopied(false);
                 }}
                 className="px-4 py-3 border border-border rounded-lg text-sm hover:bg-slate-100"
               >
@@ -321,6 +382,68 @@ export default function DiagnosticStudio() {
               <div className="p-3 bg-crimson-50 border border-crimson-100 text-crimson-800 text-sm rounded-lg">
                 {traceError}
               </div>
+            )}
+
+            {/* Standard Grader vs FaultLine Contrast Strip */}
+            {diagnosis && scenario && (
+              <section className="faultline-card mt-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                  Grader Comparison
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+                    <h3 className="text-xs font-semibold text-slate-500 mb-2">Standard Right/Wrong Grader</h3>
+                    <p className="text-sm text-slate-700 mb-1">{standardVerdict.surface}</p>
+                    <span className="text-xs font-medium bg-slate-100 text-slate-600 px-2 py-1 rounded">
+                      {standardVerdict.verdict}
+                    </span>
+                    <p className="text-[10px] text-slate-400 mt-3 italic">
+                      Evaluates surface output only — misses the broken prerequisite.
+                    </p>
+                  </div>
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                    <h3 className="text-xs font-semibold text-emerald-700 mb-2 flex items-center gap-1">
+                      <span>⚡</span> FaultLine Root-Cause Trace
+                    </h3>
+                    <p className="text-sm text-emerald-800 mb-1">
+                      Root fault:{" "}
+                      {diagnosis.rootFaultNodeId ? (
+                        <span className="font-mono text-emerald-900">{diagnosis.rootFaultNodeId}</span>
+                      ) : (
+                        <span className="text-slate-500">none identified</span>
+                      )}
+                    </p>
+                    <span className={`text-xs font-medium px-2 py-1 rounded ${
+                      diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
+                    }`}>
+                      {diagnosis.isFallback ? "Deterministic Fallback" : "Live AI Mode"}
+                    </span>
+                    <p className="text-[10px] text-emerald-700 mt-2 italic">
+                      Traces counterfactual probes against the prerequisite graph — even when surface output looks correct.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                  <p className="text-xs font-semibold text-slate-600 mb-1">Repair Takeaway</p>
+                  <p className="text-sm text-slate-700">{diagnosis.repairHint}</p>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    onClick={handleCopyStudyCard}
+                    disabled={!scenario || !diagnosis}
+                    className="flex-1 py-2.5 text-xs border border-border rounded bg-slate-900 text-white hover:bg-slate-800 transition disabled:opacity-50"
+                  >
+                    {studyCardCopied ? "Copied!" : "Copy Study Card (MD)"}
+                  </button>
+                  <button
+                    onClick={handleDownloadStudyCardJson}
+                    disabled={!scenario || !diagnosis}
+                    className="flex-1 py-2.5 text-xs border border-border rounded bg-white text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+                  >
+                    Download JSON
+                  </button>
+                </div>
+              </section>
             )}
           </div>
 
@@ -339,11 +462,7 @@ export default function DiagnosticStudio() {
                   <h3 className="text-sm font-semibold text-slate-900 mb-2">Diagnostic Reasoning</h3>
                   <p className="text-sm text-slate-700 mb-3">{diagnosis.reasoningTrace}</p>
                   <div className="flex items-center gap-3 text-xs">
-                    <span className={`px-2 py-1 rounded font-medium ${
-                      diagnosis.isFallback
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-emerald-100 text-emerald-800"
-                    }`}>
+                    <span className={`px-2 py-1 rounded font-medium ${diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
                       {diagnosis.isFallback ? "Deterministic Fallback" : "Live AI Mode"}
                     </span>
                     <span className="text-slate-500">Confidence: {(diagnosis.confidence * 100).toFixed(0)}%</span>

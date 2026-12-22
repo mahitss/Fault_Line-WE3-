@@ -63,6 +63,7 @@ function deterministicDiagnose(req: DiagnoseRequest): Diagnosis {
       process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY
         ? "Live LLM unavailable or returned invalid JSON; deterministic fallback used."
         : "No GROQ_API_KEY or GEMINI_API_KEY configured; deterministic fallback used.",
+    mode: "deterministic-fallback",
   };
 }
 
@@ -85,6 +86,7 @@ export async function runDiagnosis(req: unknown): Promise<Diagnosis> {
       repairHint: "Please provide a valid scenarioId and probeAnswers.",
       isFallback: true,
       fallbackReason: "Request failed Zod validation.",
+      mode: "deterministic-fallback",
     };
   }
 
@@ -211,6 +213,7 @@ async function callLiveLLM(data: DiagnoseRequest): Promise<Diagnosis | null> {
       repairHint: String(parsed.repairHint ?? ""),
       isFallback: false,
       fallbackReason: null,
+      mode: "live",
     };
 
     const validated = DiagnosisSchema.safeParse(diagnosis);

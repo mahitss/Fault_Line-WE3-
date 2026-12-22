@@ -77,6 +77,10 @@ export const SCENARIOS: Scenario[] = [
         expectedInsight: "No — one correct output on a happy-path input does not validate termination for all inputs.",
       },
     ],
+    sampleAnswers: {
+      "probe-1": "The base case only checks n === 1, so sum(-3) skips it entirely and keeps recursing downward forever — there's nothing to stop the stack.",
+      "probe-2": "No. sum(5) = 15 is just the happy path; one correct output doesn't prove the base case handles n <= 0 or non-integers.",
+    },
     microRepair: {
       challengeId: "repair-recursion-base-case",
       question: "Which change best fixes the base case for all integer inputs n >= 0?",
@@ -160,6 +164,10 @@ WHERE o.order_date >= '2024-01-01';`,
         expectedInsight: "Primary keys must uniquely identify a row; joining on a non-unique column breaks cardinality assumptions.",
       },
     ],
+    sampleAnswers: {
+      "probe-1": "Joining on item_id = customer_id matches multiple customers to the same item because item_id isn't unique — that's a cartesian fan-out.",
+      "probe-2": "Primary keys must uniquely identify each row. Joining on a non-unique column like item_id breaks the cardinality assumption.",
+    },
     microRepair: {
       challengeId: "repair-sql-join",
       question: "Which join condition correctly links order_items to its parent order?",
@@ -246,6 +254,10 @@ WHERE o.order_date >= '2024-01-01';`,
         expectedInsight: "Pass pointers (int *a, int *b) and dereference them to write back to the original memory addresses.",
       },
     ],
+    sampleAnswers: {
+      "probe-1": "swap receives copies of x and y (pass-by-value). Mutating the local parameters inside swap doesn't affect the originals in main.",
+      "probe-2": "Pass pointers (int *a, int *b) and dereference them so swap writes back to the original memory addresses in main.",
+    },
     microRepair: {
       challengeId: "repair-pointer-alias",
       question: "Which signature lets swap mutate the caller's variables?",

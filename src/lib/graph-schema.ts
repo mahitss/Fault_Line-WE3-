@@ -54,6 +54,8 @@ export const ScenarioSchema = z.object({
     correctOptionIndex: z.number().int().min(0).max(2),
     reasoningPrompt: z.string(),
   }),
+  /** Optional pre-filled flawed probe answers for 1-click judge demo. */
+  sampleAnswers: z.record(z.string(), z.string()).optional(),
 });
 
 export type Scenario = z.infer<typeof ScenarioSchema>;
@@ -68,6 +70,7 @@ export const DiagnosisSchema = z.object({
   repairHint: z.string(),
   isFallback: z.boolean(),
   fallbackReason: z.string().nullable(),
+  mode: z.enum(["live", "deterministic-fallback"]),
 });
 
 export type Diagnosis = z.infer<typeof DiagnosisSchema>;

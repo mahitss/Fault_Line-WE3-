@@ -35,6 +35,13 @@ interface GraphViewerProps {
 const defaultNodes: Node[] = [];
 const defaultEdges: Edge[] = [];
 
+const LEGEND_ITEMS: Array<{ label: string; className: string }> = [
+  { label: "Verified", className: "bg-emerald-100 text-emerald-800 border border-emerald-200" },
+  { label: "Root Fault", className: "bg-crimson-100 text-crimson-800 border border-crimson-200" },
+  { label: "Downstream", className: "bg-amber-100 text-amber-800 border border-amber-200" },
+  { label: "Unverified", className: "bg-slate-100 text-slate-600 border border-slate-200" },
+];
+
 export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(defaultNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(defaultEdges);
@@ -71,9 +78,16 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario]);
 
-  // Update node styles based on diagnosis statuses.
+  // Update node styles + edge animations based on diagnosis statuses.
   useEffect(() => {
     if (!nodes.length) return;
+
+    const faultOrDownstream = new Set(
+      Object.entries(nodeStatuses)
+        .filter(([, s]) => s === "fault" || s === "downstream_affected")
+        .map(([n]) => n)
+    );
+
     setNodes((nds) =>
       nds.map((n) => {
         const status = (nodeStatuses[n.id] ?? n.data.status) as NodeStatus;
@@ -82,6 +96,23 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
           ...n,
           data: { ...n.data, status },
           className: `rounded-lg border p-3 shadow-sm ${style.bg} ${style.border}`,
+        };
+      })
+    );
+
+    setEdges((eds) =>
+      eds.map((e) => {
+        const isFaultPath =
+          faultOrDownstream.has(e.source) || faultOrDownstream.has(e.target);
+        return {
+          ...e,
+          animated: isFaultPath,
+          style: isFaultPath
+            ? { stroke: "#ef4444", strokeWidth: 2, strokeDasharray: "5 5" }
+            : { stroke: "#94a3b8", strokeWidth: 1.5 },
+          markerEnd: isFaultPath
+            ? { type: MarkerType.Arrow, width: 14, height: 14, color: "#ef4444" }
+            : { type: MarkerType.Arrow, width: 12, height: 12, color: "#94a3b8" },
         };
       })
     );
@@ -115,6 +146,18 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
         <MiniMap position="bottom-right" />
       </ReactFlow>
 
+      {/* Mini legend on graph container */}
+      <div className="absolute top-4 left-4 z-20 flex flex-wrap gap-1 bg-white/90 backdrop-blur-sm border border-border rounded-lg shadow-sm px-3 py-2">
+        <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-wider mr-2">
+          Status
+        </span>
+        {LEGEND_ITEMS.map((item) => (
+          <span key={item.label} className={`text-xs px-2 py-0.5 rounded ${item.className}`}>
+            {item.label}
+          </span>
+        ))}
+      </div>
+
       {selectedNodeId && scenario && (
         <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-border shadow-lg">
           <h3 className="font-semibold text-slate-900 mb-1">
@@ -125,11 +168,7 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
           </p>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Status</span>
-            <span className={`text-xs px-2 py-0.5 rounded font-medium ${
-              NODE_STYLE[
-                (nodeStatuses[selectedNodeId] ?? "unverified") as NodeStatus
-              ].text
-            }`}>
+            <span className={`text-xs px-2 py-0.5 rounded font-medium ${NODE_STYLE[(nodeStatuses[selectedNodeId] ?? "unverified") as NodeStatus].text}`}>
               {nodeStatuses[selectedNodeId] ?? "unverified"}
             </span>
           </div>

@@ -100,6 +100,28 @@ If neither key is set, FaultLine automatically uses the deterministic fallback e
 
 ---
 
+## Judge-Impact Upgrades (M002.1)
+
+### 1-Click Judge Sample Mode
+Every seeded scenario includes pre-filled "sample misconception" probe answers. Click **💡 Try Sample Misconception** inside the Diagnostic Studio to load a realistic flawed student response and run the full FaultLine flow in one click — no typing required.
+
+### Standard Grader vs. FaultLine Contrast Strip
+After running a fault trace, a two-column comparison shows exactly what a standard right/wrong grader misses (surface output only) versus what FaultLine isolates (the root prerequisite node ID + confidence + mode disclosure).
+
+### Diagnostic Study Card Export
+Click **Copy Study Card (MD)** or **Download JSON** after a diagnosis to export a portable study card containing the root misconception, counterfactual probes and responses, node statuses, repair hint, and grading-mode disclosure.
+
+### Enhanced React Flow Visuals
+Edges connected to fault or downstream-affected nodes render with animated dashed crimson/amber strokes so fault propagation jumps off the screen. A compact color legend sits directly on the graph container.
+
+### Live Benchmark Runner
+The Evaluation Benchmark page now includes:
+- **Domain filter pills** to narrow cases by CS/Math domain.
+- **Expandable row drill-down** showing full misconception rationale and expected root node.
+- **"Run All Against Engine"** button that executes all 10 cases through the live diagnostic API and updates match-rate KPI dynamically.
+
+---
+
 ## Transparent AI / Fallback Disclosure
 
 - **Live AI mode**: When `GROQ_API_KEY` or `GEMINI_API_KEY` is set, diagnosis calls the LLM requesting strict JSON matching the Zod schema. `isFallback: false` is returned.
@@ -131,6 +153,7 @@ If neither key is set, FaultLine automatically uses the deterministic fallback e
 | `pnpm start` | Start production server |
 | `pnpm lint` | Run ESLint |
 | `pnpm test` | Run Vitest unit tests |
+| `npx playwright test` | Run Playwright E2E tests |
 
 ---
 

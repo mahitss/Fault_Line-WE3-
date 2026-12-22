@@ -131,6 +131,7 @@ describe("validateDiagnosis", () => {
     repairHint: "Fix the base case.",
     isFallback: true,
     fallbackReason: "No API key configured.",
+    mode: "deterministic-fallback",
   };
 
   it("accepts a valid diagnosis", () => {
