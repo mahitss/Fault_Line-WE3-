@@ -71,6 +71,10 @@ export const DiagnosisSchema = z.object({
   isFallback: z.boolean(),
   fallbackReason: z.string().nullable(),
   mode: z.enum(["live", "deterministic-fallback"]),
+  /** Optional dynamically synthesized nodes for custom (non-seeded) inputs. */
+  customNodes: z.array(NodeSchema).optional(),
+  /** Optional dynamically synthesized edges for custom (non-seeded) inputs. */
+  customEdges: z.array(EdgeSchema).optional(),
 });
 
 export type Diagnosis = z.infer<typeof DiagnosisSchema>;

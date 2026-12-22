@@ -30,6 +30,8 @@ const NODE_STYLE: Record<NodeStatus, { bg: string; border: string; text: string;
 interface GraphViewerProps {
   scenario?: Scenario;
   nodeStatuses: Record<string, string>;
+  customNodes?: any[];
+  customEdges?: any[];
 }
 
 const defaultNodes: Node[] = [];
@@ -42,13 +44,42 @@ const LEGEND_ITEMS: Array<{ label: string; className: string }> = [
   { label: "Unverified", className: "bg-slate-100 text-slate-600 border border-slate-200" },
 ];
 
-export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
+export function GraphViewer({ scenario, nodeStatuses, customNodes, customEdges }: GraphViewerProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(defaultNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(defaultEdges);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Priority: custom nodes (from custom input synthesis) > seeded scenario nodes.
+    if (customNodes && customNodes.length > 0) {
+      const initialNodes: Node[] = customNodes.map((n, i) => ({
+        id: n.id,
+        type: "faultNode",
+        position: { x: 100 + (n.depth ?? 1) * 300, y: 100 + (n.isPrerequisite ? 0 : 150) },
+        data: {
+          label: n.label,
+          summary: n.conceptSummary,
+          status: n.status ?? "unverified",
+          isPrerequisite: n.isPrerequisite,
+          depth: n.depth,
+        },
+      }));
+
+      const initialEdges: Edge[] = (customEdges || []).map((e, i) => ({
+        id: e.id || `e-${i}`,
+        source: e.source,
+        target: e.target,
+        label: e.relationship,
+        animated: false,
+        markerEnd: { type: MarkerType.Arrow, width: 12, height: 12, color: "#94a3b8" },
+      }));
+
+      setNodes(initialNodes);
+      setEdges(initialEdges);
+      return;
+    }
+
     if (!scenario) return;
 
     const initialNodes: Node[] = scenario.nodes.map((n) => ({
@@ -76,7 +107,7 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
     setNodes(initialNodes);
     setEdges(initialEdges);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenario]);
+  }, [scenario, customNodes, customEdges]);
 
   // Update node styles + edge animations based on diagnosis statuses.
   useEffect(() => {
@@ -123,7 +154,10 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
     setSelectedNodeId(node.id === selectedNodeId ? null : node.id);
   };
 
-  if (!scenario) {
+  // Determine which scenario object to use for node inspector (custom or seeded).
+  const activeScenario = scenario || (customNodes ? { nodes: customNodes as any[] } : undefined);
+
+  if (!scenario && (!customNodes || customNodes.length === 0)) {
     return (
       <div className="h-[500px] bg-slate-50 rounded-lg border border-border flex items-center justify-center">
         <p className="text-slate-500 text-sm">Load a scenario to view the prerequisite fault graph.</p>
@@ -158,13 +192,13 @@ export function GraphViewer({ scenario, nodeStatuses }: GraphViewerProps) {
         ))}
       </div>
 
-      {selectedNodeId && scenario && (
+      {selectedNodeId && activeScenario && (
         <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-border shadow-lg">
           <h3 className="font-semibold text-slate-900 mb-1">
-            {scenario.nodes.find((n) => n.id === selectedNodeId)?.label ?? selectedNodeId}
+            {(activeScenario.nodes as any[]).find((n: any) => n.id === selectedNodeId)?.label ?? selectedNodeId}
           </h3>
           <p className="text-sm text-slate-700 mb-2">
-            {scenario.nodes.find((n) => n.id === selectedNodeId)?.conceptSummary}
+            {(activeScenario.nodes as any[]).find((n: any) => n.id === selectedNodeId)?.conceptSummary}
           </p>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Status</span>

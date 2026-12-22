@@ -5,13 +5,18 @@ import type { Scenario } from "@/lib/graph-schema";
 interface MicroRepairProps {
   scenario: Scenario;
   selectedIndex: number | null;
+  justification: string;
   onAnswerChange: (index: number | null) => void;
+  onJustificationChange: (value: string) => void;
   onSubmit: () => void;
   onClose: () => void;
 }
 
-export function MicroRepair({ scenario, selectedIndex, onAnswerChange, onSubmit, onClose }: MicroRepairProps) {
-  const { question, options, reasoningPrompt } = scenario.microRepair;
+export function MicroRepair({ scenario, selectedIndex, justification, onAnswerChange, onJustificationChange, onSubmit, onClose }: MicroRepairProps) {
+  const { question, options, reasoningPrompt, correctOptionIndex } = scenario.microRepair;
+  const hasJustification = justification.trim().length >= 15;
+  const isCorrect = selectedIndex === correctOptionIndex;
+  const canSubmit = selectedIndex !== null && hasJustification;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -24,9 +29,7 @@ export function MicroRepair({ scenario, selectedIndex, onAnswerChange, onSubmit,
             <span className="text-sm font-semibold text-slate-900">Micro-Repair Sandbox</span>
           </div>
           <h3 className="text-lg font-bold text-slate-900 mb-1">Repair the Root Fault</h3>
-          <p className="text-sm text-slate-600">
-            Targets the red root prerequisite node only. Fix the concept, verify the graph.
-          </p>
+          <p className="text-sm text-slate-600">Targets the red root prerequisite node only. Fix the concept, verify the graph.</p>
         </div>
 
         <div className="p-5">
@@ -37,15 +40,27 @@ export function MicroRepair({ scenario, selectedIndex, onAnswerChange, onSubmit,
               <button
                 key={i}
                 onClick={() => onAnswerChange(i)}
-                className={`w-full text-left px-4 py-3 rounded-lg text-sm transition ${
-                  selectedIndex === i
-                    ? "bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium"
-                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-                }`}
+                className={`w-full text-left px-4 py-3 rounded-lg text-sm transition ${selectedIndex === i ? "bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium" : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"}`}
               >
                 {opt}
               </button>
             ))}
+          </div>
+
+          {/* Justification gate */}
+          <div className="mt-5">
+            <p className="text-sm font-medium text-slate-700 mb-2">Explain why this fix works:</p>
+            <textarea
+              value={justification}
+              onChange={(e) => onJustificationChange(e.target.value)}
+              placeholder="Write a brief explanation of why this fix addresses the root fault…"
+              rows={3}
+              className="w-full text-sm bg-slate-50 border border-border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-slate-900/20 transition"
+              minLength={15}
+            />
+            <p className="text-[10px] text-slate-400 mt-1">
+              Minimum 15 characters required — don’t just guess, explain the concept.
+            </p>
           </div>
 
           {selectedIndex !== null && (
@@ -64,8 +79,8 @@ export function MicroRepair({ scenario, selectedIndex, onAnswerChange, onSubmit,
           </button>
           <button
             onClick={onSubmit}
-            disabled={selectedIndex === null}
-            className="flex-1 py-2.5 text-sm font-medium bg-slate-900 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-800 transition"
+            disabled={!canSubmit}
+            className={`flex-1 py-2.5 text-sm font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition ${canSubmit ? "bg-slate-900 text-white hover:bg-slate-800" : "bg-slate-200 text-slate-400 cursor-not-allowed"}`}
           >
             Submit Repair
           </button>

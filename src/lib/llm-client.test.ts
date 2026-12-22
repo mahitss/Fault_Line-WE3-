@@ -1,4 +1,4 @@
-import { afterAll, describe, it, expect } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runDiagnosis } from "./llm-client";
 import { SCENARIOS } from "@/data/scenarios";
 
@@ -98,3 +98,93 @@ describe("runDiagnosis (deterministic fallback)", () => {
     expect(result.fallbackReason).toContain("deterministic fallback");
   });
 });
+
+describe("runDiagnosis (live LLM resilience)", () => {
+  const origGroq = process.env.GROQ_API_KEY;
+  const origGemini = process.env.GEMINI_API_KEY;
+
+  beforeEach(() => {
+    process.env.GROQ_API_KEY = "test-groq-key";
+    process.env.GEMINI_API_KEY = undefined;
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    process.env.GROQ_API_KEY = origGroq;
+    process.env.GEMINI_API_KEY = origGemini;
+  });
+
+  it("returns isFallback: false when live LLM returns valid JSON", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          reasoningTrace: "Live LLM analyzed the probe answers and found the root cause.",
+          rootFaultNodeId: "base-case-termination",
+          nodeStatuses: { "base-case-termination": "fault" },
+          confidence: 0.92,
+          repairHint: "Fix the base case condition.",
+        }),
+    } as any);
+
+    const result = await runDiagnosis({
+      scenarioId: "recursion-base-case",
+      probeAnswers: { "probe-1": "test answer" },
+    });
+
+    expect(result.isFallback).toBe(false);
+    expect(result.mode).toBe("live");
+    expect(result.rootFaultNodeId).toBe("base-case-termination");
+    expect(result.confidence).toBeGreaterThan(0);
+  });
+
+  it("falls back when live LLM returns malformed JSON", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => "not valid json at all {{{",
+    } as any);
+
+    const result = await runDiagnosis({
+      scenarioId: "recursion-base-case",
+      probeAnswers: { "probe-1": "test answer" },
+    });
+
+    expect(result.isFallback).toBe(true);
+    expect(result.mode).toBe("deterministic-fallback");
+    expect(result.fallbackReason).toContain("deterministic fallback");
+  });
+
+  it("falls back when live LLM times out", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Request timed out"));
+
+    const result = await runDiagnosis({
+      scenarioId: "recursion-base-case",
+      probeAnswers: { "probe-1": "test answer" },
+    });
+
+    expect(result.isFallback).toBe(true);
+    expect(result.mode).toBe("deterministic-fallback");
+    expect(result.fallbackReason).toContain("deterministic fallback");
+  });
+
+  it("falls back when live LLM returns HTTP 500", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: "Internal Server Error",
+      text: async () => "Server error",
+    } as any);
+
+    const result = await runDiagnosis({
+      scenarioId: "recursion-base-case",
+      probeAnswers: { "probe-1": "test answer" },
+    });
+
+    expect(result.isFallback).toBe(true);
+    expect(result.mode).toBe("deterministic-fallback");
+    expect(result.fallbackReason).toContain("deterministic fallback");
+  });
+});
+

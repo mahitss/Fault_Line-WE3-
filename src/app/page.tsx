@@ -45,6 +45,15 @@ const STANDARD_GRADER_VERDICTS: Record<string, { surface: string; verdict: strin
   },
 };
 
+const STEPS = [
+  { id: "inspect", label: "Inspect & Probe" },
+  { id: "trace", label: "Fault Trace" },
+  { id: "repair", label: "Micro-Repair" },
+  { id: "verify", label: "Re-Verified" },
+];
+
+type StepId = (typeof STEPS)[number]["id"];
+
 export default function DiagnosticStudio() {
   const [scenario, setScenario] = useState<Scenario | null>(SCENARIOS[0] ?? null);
   const [customMode, setCustomMode] = useState(false);
@@ -54,7 +63,10 @@ export default function DiagnosticStudio() {
   const [traceError, setTraceError] = useState<string | null>(null);
   const [repairOpen, setRepairOpen] = useState(false);
   const [repairSelected, setRepairSelected] = useState<number | null>(null);
+  const [repairJustification, setRepairJustification] = useState("");
   const [studyCardCopied, setStudyCardCopied] = useState(false);
+  const [customNodes, setCustomNodes] = useState<any[]>([]);
+  const [customEdges, setCustomEdges] = useState<any[]>([]);
 
   // Load persisted scenario state on mount (SSR-safe).
   useEffect(() => {
@@ -82,7 +94,11 @@ export default function DiagnosticStudio() {
       setProbeAnswers({});
       setTraceError(null);
       setRepairOpen(false);
+      setRepairSelected(null);
+      setRepairJustification("");
       setStudyCardCopied(false);
+      setCustomNodes([]);
+      setCustomEdges([]);
       try {
         localStorage.setItem("faultline:scenario", JSON.stringify(id));
       } catch {
@@ -98,7 +114,11 @@ export default function DiagnosticStudio() {
     setProbeAnswers({});
     setTraceError(null);
     setRepairOpen(false);
+    setRepairSelected(null);
+    setRepairJustification("");
     setStudyCardCopied(false);
+    setCustomNodes([]);
+    setCustomEdges([]);
   }, []);
 
   const handleResetProgress = useCallback(() => {
@@ -107,7 +127,10 @@ export default function DiagnosticStudio() {
     setRepairOpen(false);
     setProbeAnswers({});
     setRepairSelected(null);
+    setRepairJustification("");
     setStudyCardCopied(false);
+    setCustomNodes([]);
+    setCustomEdges([]);
     try {
       localStorage.removeItem("faultline:answers");
       localStorage.removeItem("faultline:scenario");
@@ -145,6 +168,8 @@ export default function DiagnosticStudio() {
     setIsTracing(true);
     setTraceError(null);
     setStudyCardCopied(false);
+    setCustomNodes([]);
+    setCustomEdges([]);
 
     try {
       const res = await fetch("/api/diagnose", {
@@ -153,6 +178,7 @@ export default function DiagnosticStudio() {
         body: JSON.stringify({
           scenarioId: scenario?.id ?? "custom",
           probeAnswers,
+          customArtifact: customMode ? Object.values(probeAnswers).join(" ") : undefined,
         }),
       });
 
@@ -175,6 +201,14 @@ export default function DiagnosticStudio() {
         mode: data.mode,
       });
 
+      // Set custom graph nodes/edges if synthesized.
+      if (data.customNodes) {
+        setCustomNodes(data.customNodes);
+      }
+      if (data.customEdges) {
+        setCustomEdges(data.customEdges);
+      }
+
       // Offer repair if a root fault was found.
       if (data.rootFaultNodeId) {
         setRepairOpen(true);
@@ -189,6 +223,10 @@ export default function DiagnosticStudio() {
 
   const handleRepairAnswer = useCallback((selectedIndex: number | null) => {
     setRepairSelected(selectedIndex);
+  }, []);
+
+  const handleRepairJustificationChange = useCallback((value: string) => {
+    setRepairJustification(value);
   }, []);
 
   const handleSubmitRepair = useCallback(async () => {
@@ -218,6 +256,7 @@ export default function DiagnosticStudio() {
       });
       setRepairOpen(false);
       setRepairSelected(null);
+      setRepairJustification("");
 
       try {
         localStorage.removeItem("faultline:answers");
@@ -267,6 +306,74 @@ export default function DiagnosticStudio() {
     ? STANDARD_GRADER_VERDICTS[scenario.id]
     : { surface: "N/A", verdict: "N/A" };
 
+  // Determine stepper state based on real app state.
+  const currentStep: StepId = (() => {
+    if (!scenario && !customMode) return "inspect";
+    if (!diagnosis) return "inspect";
+    if (repairOpen) return "repair";
+    if (diagnosis.rootFaultNodeId && diagnosis.nodeStatuses[diagnosis.rootFaultNodeId] === "verified") return "verify";
+    return "trace";
+  })();
+
+  const stepIndex = STEPS.findIndex((s) => s.id === currentStep);
+
+  // Session mastery strip from localStorage.
+  const [mastery, setMastery] = useState<{ scenariosDiagnosed: number; faultsRepaired: number; masteryRate: number }>({
+    scenariosDiagnosed: 0,
+    faultsRepaired: 0,
+    masteryRate: 0,
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem("faultline:mastery");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setMastery(parsed);
+      }
+    } catch {
+      // Ignore.
+    }
+  }, []);
+
+  const saveMastery = useCallback((m: typeof mastery) => {
+    try {
+      localStorage.setItem("faultline:mastery", JSON.stringify(m));
+    } catch {
+      // Ignore.
+    }
+    setMastery(m);
+  }, []);
+
+  // Update mastery when diagnosis is made or repair completed.
+  useEffect(() => {
+    if (!scenario || !diagnosis) return;
+    const raw = localStorage.getItem("faultline:mastery");
+    let current: typeof mastery = { scenariosDiagnosed: 0, faultsRepaired: 0, masteryRate: 0 };
+    try {
+      current = JSON.parse(raw || "{}") || current;
+    } catch {
+      // Ignore.
+    }
+    const alreadyDiagnosed = current.scenariosDiagnosed > 0;
+    const next = { ...current };
+    if (!alreadyDiagnosed) {
+      next.scenariosDiagnosed += 1;
+    }
+    // Check if this diagnosis resulted in a verified root fault (repair completed).
+    if (
+      diagnosis.rootFaultNodeId &&
+      diagnosis.nodeStatuses[diagnosis.rootFaultNodeId] === "verified"
+    ) {
+      if (!current.faultsRepaired || !current.scenariosDiagnosed) {
+        next.faultsRepaired += 1;
+      }
+    }
+    next.masteryRate = Math.round((next.faultsRepaired / Math.max(next.scenariosDiagnosed, 1)) * 100);
+    saveMastery(next);
+  }, [diagnosis, scenario, saveMastery]);
+
   if (!scenario && !customMode) {
     return (
       <div className="min-h-screen flex flex-col">
@@ -285,6 +392,32 @@ export default function DiagnosticStudio() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar mode={(diagnosis?.mode ?? "deterministic-fallback") as "live" | "deterministic-fallback"} />
+
+      {/* Guided Stepper */}
+      <div className="px-4 md:px-6 lg:px-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-8">
+            {STEPS.map((step, i) => {
+              const isCompleted = i < stepIndex;
+              const isActive = i === stepIndex;
+              return (
+                <div key={step.id} className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition ${isCompleted ? "bg-emerald-500 text-white" : isActive ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-400"}`}>
+                    {isCompleted ? "✓" : i + 1}
+                  </div>
+                  {i < STEPS.length - 1 && (
+                    <div className={`w-8 h-0.5 ${isCompleted ? "bg-emerald-300" : "bg-slate-300"}`} />
+                  )}
+                  <span className={`text-sm font-medium ${isActive ? "text-slate-900" : isCompleted ? "text-emerald-600" : "text-slate-500"}`}>
+                    {step.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <span className="text-xs text-slate-500">Step {stepIndex + 1} of {STEPS.length}</span>
+        </div>
+      </div>
 
       <div className="flex-1 p-4 md:p-6 lg:p-8">
         <header className="mb-6 flex items-start justify-between gap-4">
@@ -329,6 +462,30 @@ export default function DiagnosticStudio() {
           </div>
         </header>
 
+        {/* Session Mastery Strip */}
+        <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Scenarios Diagnosed</div>
+            <div className="text-2xl font-bold text-slate-900">{mastery.scenariosDiagnosed}</div>
+          </div>
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Faults Repaired</div>
+            <div className="text-2xl font-bold text-slate-900">{mastery.faultsRepaired}</div>
+          </div>
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Mastery Rate</div>
+            <div className="text-2xl font-bold text-emerald-700">{mastery.masteryRate}%</div>
+          </div>
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Session Status</div>
+            <div className="text-2xl font-bold text-slate-900">
+              {diagnosis && diagnosis.rootFaultNodeId && diagnosis.nodeStatuses[diagnosis.rootFaultNodeId] === "verified"
+                ? "Mastered"
+                : "In Progress"}
+            </div>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Panel: Artifact + Probes */}
           <div className="lg:col-span-5 space-y-6">
@@ -341,6 +498,12 @@ export default function DiagnosticStudio() {
               </div>
               {scenario && (
                 <p className="mt-4 text-sm text-slate-600 leading-relaxed">{scenario.description}</p>
+              )}
+              {customMode && (
+                <div className="mt-4 p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                  <p className="text-xs font-semibold text-amber-800 mb-1">Custom Input Mode</p>
+                  <p className="text-xs text-amber-700">No seeded graph loaded — a prerequisite graph will be synthesized from your code text after you run the fault trace.</p>
+                </div>
               )}
             </section>
 
@@ -371,6 +534,8 @@ export default function DiagnosticStudio() {
                   setRepairOpen(false);
                   setProbeAnswers({});
                   setStudyCardCopied(false);
+                  setCustomNodes([]);
+                  setCustomEdges([]);
                 }}
                 className="px-4 py-3 border border-border rounded-lg text-sm hover:bg-slate-100"
               >
@@ -413,9 +578,7 @@ export default function DiagnosticStudio() {
                         <span className="text-slate-500">none identified</span>
                       )}
                     </p>
-                    <span className={`text-xs font-medium px-2 py-1 rounded ${
-                      diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
-                    }`}>
+                    <span className={`text-xs font-medium px-2 py-1 rounded ${diagnosis.isFallback ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
                       {diagnosis.isFallback ? "Deterministic Fallback" : "Live AI Mode"}
                     </span>
                     <p className="text-[10px] text-emerald-700 mt-2 italic">
@@ -456,6 +619,8 @@ export default function DiagnosticStudio() {
               <GraphViewer
                 scenario={scenario ?? undefined}
                 nodeStatuses={diagnosis?.nodeStatuses ?? {}}
+                customNodes={customNodes.length > 0 ? customNodes : undefined}
+                customEdges={customEdges.length > 0 ? customEdges : undefined}
               />
               {diagnosis && (
                 <div className="mt-5 p-4 bg-slate-50 border border-border rounded-lg">
@@ -482,7 +647,9 @@ export default function DiagnosticStudio() {
           <MicroRepair
             scenario={scenario}
             selectedIndex={repairSelected}
+            justification={repairJustification}
             onAnswerChange={handleRepairAnswer}
+            onJustificationChange={handleRepairJustificationChange}
             onSubmit={handleSubmitRepair}
             onClose={() => setRepairOpen(false)}
           />
