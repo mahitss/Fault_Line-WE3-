@@ -8,6 +8,8 @@ import { ProbeUI } from "@/components/probe-ui";
 import { MicroRepair } from "@/components/micro-repair";
 import { PerturbationSim } from "@/components/perturbation-sim";
 import { ReasoningTimeline } from "@/components/reasoning-timeline";
+import { MentalModelDiff } from "@/components/mental-model-diff";
+import { JudgeTour } from "@/components/judge-tour";
 import { buildStudyCardMarkdown, buildStudyCardJson, sanitizeForExport } from "@/lib/study-card";
 
 const GraphViewer = dynamic(
@@ -67,6 +69,7 @@ export default function DiagnosticStudio() {
   const [repairSelected, setRepairSelected] = useState<number | null>(null);
   const [repairJustification, setRepairJustification] = useState("");
   const [studyCardCopied, setStudyCardCopied] = useState(false);
+  const [judgeTourOpen, setJudgeTourOpen] = useState(false);
   const [customNodes, setCustomNodes] = useState<any[]>([]);
   const [customEdges, setCustomEdges] = useState<any[]>([]);
   const [diagnosisLatencyMs, setDiagnosisLatencyMs] = useState<number | null>(null);
@@ -154,6 +157,10 @@ export default function DiagnosticStudio() {
     } catch {
       // Ignore.
     }
+  }, []);
+
+  const handleOpenJudgeTour = useCallback(() => {
+    setJudgeTourOpen(true);
   }, []);
 
   const handleResetProgress = useCallback(() => {
@@ -475,40 +482,50 @@ export default function DiagnosticStudio() {
             <h1 className="text-2xl font-semibold text-slate-900">{scenario ? scenario.title : "Custom Input"}</h1>
             <p className="text-slate-600 text-sm">{scenario ? scenario.domain : "Bring your own code snippet."}</p>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            {SCENARIOS.map((s) => (
+          <div className="flex items-center gap-4">
+            <div className="flex gap-2 flex-wrap">
+              {SCENARIOS.map((s) => (
+                <button
+                  key={s.id}
+                  data-testid={`scenario-${s.id}`}
+                  onClick={() => handleSelectScenario(s.id)}
+                  className={`px-3 py-2 text-xs border border-border rounded hover:bg-slate-100 truncate max-w-[200px] ${scenario?.id === s.id ? "bg-slate-100 border-slate-400 text-slate-900 font-medium" : "text-slate-600"}`}
+                  title={s.title}
+                >
+                  {s.title}
+                </button>
+              ))}
+              {customMode ? (
+                <button
+                  onClick={() => handleSelectScenario(SCENARIOS[0].id)}
+                  className="px-3 py-2 text-xs bg-slate-900 text-white rounded hover:bg-slate-800"
+                >
+                  Back to Seeded
+                </button>
+              ) : (
+                <button
+                  data-testid="scenario-custom"
+                  onClick={handleCustomMode}
+                  className="px-3 py-2 text-xs border border-border rounded hover:bg-slate-100"
+                >
+                  Custom Input
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
               <button
-                key={s.id}
-                data-testid={`scenario-${s.id}`}
-                onClick={() => handleSelectScenario(s.id)}
-                className={`px-3 py-2 text-xs border border-border rounded hover:bg-slate-100 truncate max-w-[200px] ${scenario?.id === s.id ? "bg-slate-100 border-slate-400 text-slate-900 font-medium" : "text-slate-600"}`}
-                title={s.title}
+                onClick={handleOpenJudgeTour}
+                className="px-3 py-2 text-xs border border-border rounded bg-slate-900 text-white hover:bg-slate-800 text-xs"
               >
-                {s.title}
+                Judge Tour (30s)
               </button>
-            ))}
-            {customMode ? (
               <button
-                onClick={() => handleSelectScenario(SCENARIOS[0].id)}
-                className="px-3 py-2 text-xs bg-slate-900 text-white rounded hover:bg-slate-800"
+                onClick={handleResetProgress}
+                className="px-3 py-2 text-xs border border-border rounded text-crimson-700 hover:bg-crimson-50 hover:text-crimson-900 transition"
               >
-                Back to Seeded
+                Reset Progress
               </button>
-            ) : (
-              <button
-                data-testid="scenario-custom"
-                onClick={handleCustomMode}
-                className="px-3 py-2 text-xs border border-border rounded hover:bg-slate-100"
-              >
-                Custom Input
-              </button>
-            )}
-            <button
-              onClick={handleResetProgress}
-              className="px-3 py-2 text-xs border border-border rounded text-crimson-700 hover:bg-crimson-50 hover:text-crimson-900 transition"
-            >
-              Reset Progress
-            </button>
+            </div>
           </div>
         </header>
 
@@ -602,7 +619,7 @@ export default function DiagnosticStudio() {
             )}
 
             {/* Standard Grader vs FaultLine Contrast Strip */}
-            {diagnosis && scenario && (
+            {diagnosis && (
               <section className="faultline-card mt-4">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
                   Grader Comparison
@@ -662,6 +679,13 @@ export default function DiagnosticStudio() {
                   >
                     Download JSON
                   </button>
+                  <button
+                    onClick={() => window.print()}
+                    disabled={!scenario || !diagnosis}
+                    className="flex-1 py-2.5 text-xs border border-border rounded bg-slate-900 text-white hover:bg-slate-800 transition disabled:opacity-50"
+                  >
+                    Print / Save PDF
+                  </button>
                 </div>
               </section>
             )}
@@ -697,6 +721,14 @@ export default function DiagnosticStudio() {
             onJustificationChange={handleRepairJustificationChange}
             onSubmit={handleSubmitRepair}
             onClose={() => setRepairOpen(false)}
+          />
+        )}
+        {/* Mental Model Diff */}
+        {diagnosis && diagnosis.rootFaultNodeId && (
+          <MentalModelDiff
+            scenario={scenario}
+            diagnosis={diagnosis}
+            justification={repairJustification}
           />
         )}
       </div>

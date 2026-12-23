@@ -8,20 +8,20 @@ interface ReasoningTimelineProps {
 }
 
 export function ReasoningTimeline({ scenario, diagnosis }: ReasoningTimelineProps) {
-  if (!scenario || !diagnosis) return null;
+  if (!diagnosis) return null;
 
   const steps = [
     {
       id: "artifact",
       label: "Artifact",
       status: "completed" as const,
-      description: scenario.artifactPrompt,
+      description: scenario?.artifactPrompt ?? "Custom artifact input",
     },
     {
       id: "probe",
       label: "Counterfactual Probes",
       status: "completed" as const,
-      description: `${scenario.probes.length} surgical questions probing the student's mental model.`,
+      description: scenario ? `${scenario.probes.length} surgical questions probing the student's mental model.` : "Custom counterfactual probes",
     },
     {
       id: "reasoning",

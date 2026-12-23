@@ -39,7 +39,7 @@ const defaultEdges: Edge[] = [];
 
 const LEGEND_ITEMS: Array<{ label: string; className: string }> = [
   { label: "Verified", className: "bg-emerald-100 text-emerald-800 border border-emerald-200" },
-  { label: "Root Fault", className: "bg-crimson-100 text-crimson-800 border border-crimson-200" },
+  { label: "Root Fault", className: "bg-red-100 text-red-700 border border-red-200" },
   { label: "Downstream", className: "bg-amber-100 text-amber-800 border border-amber-200" },
   { label: "Unverified", className: "bg-slate-100 text-slate-600 border border-slate-200" },
 ];
@@ -175,22 +175,9 @@ export function GraphViewer({ scenario, nodeStatuses, customNodes, customEdges }
   }
 
   return (
-    <div className="h-[600px] w-full rounded-lg border border-border overflow-hidden relative">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onNodeClick={handleNodeClick}
-        panOnScroll
-      >
-        <Controls position="top-left" />
-        <Background variant={["dots"] as any} gap={12} size={1} />
-        <MiniMap position="bottom-right" />
-      </ReactFlow>
-
-      {/* Mini legend on graph container */}
-      <div className="absolute top-4 left-4 z-20 flex flex-wrap gap-1 bg-white/90 backdrop-blur-sm border border-border rounded-lg shadow-sm px-3 py-2">
+    <div className="h-[380px] w-full rounded-lg border border-border overflow-hidden relative flex flex-col">
+      {/* Legend strip above the canvas (non-overlapping) */}
+      <div className="flex items-center gap-2 bg-slate-50 border-b border-border px-3 py-2">
         <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-wider mr-2">
           Status
         </span>
@@ -200,6 +187,20 @@ export function GraphViewer({ scenario, nodeStatuses, customNodes, customEdges }
           </span>
         ))}
       </div>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeClick={handleNodeClick}
+        panOnScroll
+        fitView
+        fitViewOptions={{ padding: 0.25 }}
+      >
+        <Controls position="bottom-left" />
+        <Background variant={["dots"] as any} gap={12} size={1} />
+        <MiniMap position="bottom-right" />
+      </ReactFlow>
 
       {selectedNodeId && activeScenario && (
         <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-border shadow-lg">

@@ -76,3 +76,36 @@
     @apply bg-slate-50 text-slate-600 border border-slate-200;
   }
 }
+
+@media print {
+  body {
+    background: white !important;
+    color: #000 !important;
+  }
+  .no-print,
+  nav,
+  .fixed,
+  .no-print-btn {
+    display: none !important;
+  }
+  .faultline-card {
+    border: 1px solid #000 !important;
+    box-shadow: none !important;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: #000 !important;
+  }
+  p,
+  span,
+  div {
+    color: #000 !important;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+}

@@ -130,6 +130,15 @@ Every `POST /api/diagnose` response includes `latencyMs` (server-side processing
 - **Escape key** closes the Micro-Repair dialog and React Flow node inspector panel.
 - All interactive controls have `aria-label`s and `focus-visible:outline` / `focus-visible:ring-2` styles for keyboard navigation.
 
+### Mental Model Diff Card (M006.1)
+After running a fault trace and completing the Micro-Repair, a Mental Model Diff card appears showing the student's flawed assumption vs. the verified prerequisite concept, plus any downstream nodes cleared by the repair. This makes the student's mental model shift visible to judges.
+
+### Print-Ready Diagnostic Report (M006.1)
+Click **Print / PDF** next to the Study Card Export buttons to print a crisp, academic-grade diagnostic report. The print view strips away UI chrome and presents a clean, single-page summary of the scenario, diagnosis, probe responses, fault graph status, and repair reasoning — ready for ConstructEd judges or academic submission.
+
+### 30-Second Judge Quick-Tour (M006.1)
+Click the **Judge Tour (30s)** button in the Diagnostic Studio header for a guided walkthrough of the four core FaultLine workflows: Scenario Selection & Probes, Break It Live Perturbation, Micro-Repair & Re-Verification, and the Evaluation Benchmark. Dismissible and resettable via localStorage.
+
 ---
 
 ## Transparent AI / Fallback Disclosure
