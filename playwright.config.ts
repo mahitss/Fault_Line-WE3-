@@ -23,5 +23,9 @@ export default defineConfig({
       use: { ...devices["Pixel 5"] },
     },
   ],
-  // No webServer: we start `pnpm start` manually before running E2E tests.
+  webServer: {
+    command: "npm run start",
+    url: "http://localhost:3000/api/health",
+    reuseExistingServer: true,
+  },
 });
